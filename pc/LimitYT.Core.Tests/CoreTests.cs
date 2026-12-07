@@ -23,6 +23,8 @@ public class TitleMatcherTests
     [InlineData("(12) YouTube - Mozilla Firefox", "youtube")]
     [InlineData("YouTube Music - Cốc Cốc", "youtube")]
     [InlineData("Bài hát - YouTube Music - Brave", "youtube")]
+    [InlineData("Video - YouTube Kids - Google Chrome", "youtube")]
+    [InlineData("YouTube Kids - Microsoft​ Edge", "youtube")]
     [InlineData("Video - YouTube and 3 more pages - Personal - Microsoft​ Edge", "youtube")]
     [InlineData("Video - YouTube và 3 trang khác - Cá nhân - Microsoft​ Edge", "youtube")]
     [InlineData("YouTube", "youtube")]
@@ -221,6 +223,16 @@ public class WarningTrackerTests
         Assert.Equal(10, t.Next(Allowed(10), true, Thresholds));
         Assert.Null(t.Next(Allowed(9.9), true, Thresholds));
     }
+
+    [Fact]
+    public void DoesNotWarnWhileNotWatching()
+    {
+        var t = new WarningTracker();
+        Assert.Null(t.Next(Allowed(16), false, Thresholds));
+        Assert.Null(t.Next(Allowed(15), false, Thresholds));
+        Assert.Null(t.Next(Allowed(5), false, Thresholds));
+        Assert.Equal(5, t.Next(Allowed(5), true, Thresholds));
+    }
 }
 
 public class ParserTests
@@ -242,6 +254,8 @@ public class ParserTests
     [InlineData("")]
     [InlineData("h")]
     [InlineData("abc")]
+    [InlineData("9999999999m")]
+    [InlineData("999999999h")]
     public void InvalidDurations(string text) => Assert.False(DurationParser.TryParseMinutes(text, out _));
 
     [Theory]
@@ -250,6 +264,11 @@ public class ParserTests
     [InlineData("Fri-Mon", "Fri,Sat,Sun,Mon")]
     [InlineData("all", "Mon,Tue,Wed,Thu,Fri,Sat,Sun")]
     public void DaySpecs(string spec, string expected) => Assert.Equal(expected, string.Join(",", DayNames.ParseSpec(spec)));
+
+    [Theory]
+    [InlineData("Mon-Wed-Fri")]
+    [InlineData("Mon-")]
+    public void InvalidDaySpecsThrow(string spec) => Assert.Throws<FormatException>(() => DayNames.ParseSpec(spec));
 
     [Theory]
     [InlineData("Mon,Tue,Wed,Thu,Fri", "Mon-Fri")]
@@ -267,5 +286,15 @@ public class ParserTests
         var c = Defaults.Create();
         c.BlockedWindows.Add(new BlockedWindow { Days = ["Mon"], From = "25:00", To = "26:00" });
         Assert.Equal(2, ConfigValidator.Validate(c).Count);
+    }
+
+    [Fact]
+    public void ValidatesHolidayQuotaAndWarningThresholds()
+    {
+        var c = Defaults.Create();
+        c.HolidayDailyQuotaMinutes = 25 * 60;
+        c.WarnAtMinutesLeft = [15, 0, -5];
+        var errors = ConfigValidator.Validate(c);
+        Assert.Equal(3, errors.Count);
     }
 }

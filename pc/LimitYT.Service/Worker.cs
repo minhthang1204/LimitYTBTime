@@ -29,11 +29,12 @@ public sealed class Worker(
         {
             do
             {
-                var delta = Math.Min(stopwatch.ElapsedMilliseconds, MaxDeltaMs);
+                var rawDelta = stopwatch.ElapsedMilliseconds;
+                var delta = Math.Min(rawDelta, MaxDeltaMs);
                 stopwatch.Restart();
 
                 var session = NativeMethods.GetActiveUserSession();
-                var result = controller.Tick(delta, session);
+                var result = controller.Tick(delta, session, resumedFromSleep: rawDelta > MaxDeltaMs);
 
                 controller.EnforcementError = hosts.Ensure(result.Domains, result.Blocked);
 

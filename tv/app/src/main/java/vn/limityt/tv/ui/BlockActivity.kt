@@ -45,9 +45,8 @@ class BlockActivity : Activity() {
                 .putExtra(EXTRA_MESSAGE, message)
                 .putExtra(EXTRA_UNTIL, untilText)
 
-        fun formatUntil(t: LocalDateTime): String {
+        fun formatUntil(t: LocalDateTime, today: LocalDate = LocalDate.now()): String {
             val time = t.format(DateTimeFormatter.ofPattern("HH:mm"))
-            val today = LocalDate.now()
             return when (t.toLocalDate()) {
                 today -> time
                 today.plusDays(1) -> "$time ngày mai"

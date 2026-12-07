@@ -33,7 +33,11 @@ public sealed class AgentLauncher(ILogger<AgentLauncher> log, TimeProvider time)
         var environment = IntPtr.Zero;
         try
         {
-            NativeMethods.CreateEnvironmentBlock(out environment, token, false);
+            var flags = 0u;
+            if (NativeMethods.CreateEnvironmentBlock(out environment, token, false) && environment != IntPtr.Zero)
+                flags = NativeMethods.CreateUnicodeEnvironment;
+            else
+                environment = IntPtr.Zero;
             var startup = new NativeMethods.StartupInfo
             {
                 cb = Marshal.SizeOf<NativeMethods.StartupInfo>(),
@@ -41,7 +45,7 @@ public sealed class AgentLauncher(ILogger<AgentLauncher> log, TimeProvider time)
             };
             var commandLine = new StringBuilder($"\"{exe}\"");
             if (NativeMethods.CreateProcessAsUser(token, null, commandLine, IntPtr.Zero, IntPtr.Zero, false,
-                    NativeMethods.CreateUnicodeEnvironment, environment, Path.GetDirectoryName(exe), ref startup, out var info))
+                    flags, environment, Path.GetDirectoryName(exe), ref startup, out var info))
             {
                 NativeMethods.CloseHandle(info.hThread);
                 NativeMethods.CloseHandle(info.hProcess);

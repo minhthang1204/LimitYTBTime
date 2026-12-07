@@ -36,11 +36,15 @@ internal sealed class TabCloser
 
     public static void KillExecutables(IEnumerable<string> executables)
     {
+        var session = Process.GetCurrentProcess().SessionId;
         foreach (var exe in executables)
         {
             foreach (var p in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(exe)))
             {
-                try { p.Kill(entireProcessTree: true); }
+                try
+                {
+                    if (p.SessionId == session) p.Kill(entireProcessTree: true);
+                }
                 catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { }
                 finally { p.Dispose(); }
             }

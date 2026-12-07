@@ -18,6 +18,9 @@ public sealed partial class LimitController
         {
             try
             {
+                if (_configStore.TryReload(out var reloaded))
+                    ApplyConfig(reloaded);
+
                 return args.FirstOrDefault()?.ToLowerInvariant() switch
                 {
                     "status" or null => Ok(Status()),
@@ -41,6 +44,7 @@ public sealed partial class LimitController
     private string Status()
     {
         var now = _time.GetUtcNow();
+        ReevaluateLocked(now);
         var cal = _engine.Calendar;
         var today = cal.LocalDate(now);
         var weekStart = cal.WeekStartOf(today);
@@ -145,6 +149,7 @@ public sealed partial class LimitController
             case "add" when args.Count >= 3:
             {
                 var parts = args[2].Split("..");
+                if (parts.Length > 2) return Fail("Khoảng ngày phải có dạng yyyy-MM-dd hoặc yyyy-MM-dd..yyyy-MM-dd");
                 var range = new HolidayRange
                 {
                     From = parts[0],
@@ -177,12 +182,13 @@ public sealed partial class LimitController
     {
         if (args.Count < 2) return Fail("Cú pháp: add <thời lượng> [lý do]   (ví dụ: add 30m, add -15m phạt)");
         var minutes = SignedMinutes(args[1]);
+        if (minutes == 0) return Fail("Thời lượng phải khác 0.");
         var now = _time.GetUtcNow();
         var adjustment = new Adjustment(Guid.NewGuid().ToString("N"), _engine.Calendar.LocalDate(now), minutes * 60_000L,
             args.Count > 2 ? string.Join(' ', args.Skip(2)) : null, now);
         _ledger.Merge(adjustment);
         _store.SaveAdjustment(adjustment);
-        _decision = _engine.Evaluate(now, _ledger, Devices.Pc, null, _unlockedUntil);
+        ReevaluateLocked(now);
         return Ok($"Đã {(minutes >= 0 ? "cộng" : "trừ")} {Math.Abs(minutes)} phút cho hôm nay.");
     }
 
@@ -194,11 +200,14 @@ public sealed partial class LimitController
         {
             _unlockedUntil = null;
             _store.SetValue(UnlockKey, null);
+            ReevaluateLocked(now);
             return Ok("Đã huỷ mở khoá tạm thời.");
         }
         var minutes = Minutes(args[1]);
+        if (minutes <= 0) return Fail("Thời lượng mở khoá phải lớn hơn 0.");
         _unlockedUntil = now.AddMinutes(minutes);
         _store.SetValue(UnlockKey, _unlockedUntil.Value.ToString("O", CultureInfo.InvariantCulture));
+        ReevaluateLocked(now);
         return Ok($"Mở khoá tới {_engine.Calendar.ToLocal(_unlockedUntil.Value):HH:mm dd/MM}. Thời gian xem vẫn được tính.");
     }
 
@@ -210,6 +219,7 @@ public sealed partial class LimitController
         if (errors.Count > 0) return Fail(string.Join("\n", errors));
         _configStore.Save(updated);
         ApplyConfig(updated);
+        ReevaluateLocked(_time.GetUtcNow());
         return Ok(message);
     }
 

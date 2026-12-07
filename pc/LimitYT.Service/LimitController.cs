@@ -40,6 +40,7 @@ public sealed partial class LimitController
     private uint? _userSession;
     private DateTimeOffset _userSessionSince;
     private DateTimeOffset _lastPersist;
+    private int _configGeneration = 1;
     private bool _blocked;
     private string _message = "";
 
@@ -57,11 +58,12 @@ public sealed partial class LimitController
         if (DateTimeOffset.TryParse(store.GetValue(UnlockKey), CultureInfo.InvariantCulture, DateTimeStyles.None, out var unlocked))
             _unlockedUntil = unlocked;
         _lastPersist = now;
+        ReevaluateLocked(now);
     }
 
     public string? EnforcementError { get; set; }
 
-    public TickResult Tick(long deltaMs, uint? userSession)
+    public TickResult Tick(long deltaMs, uint? userSession, bool resumedFromSleep = false)
     {
         lock (_gate)
         {
@@ -70,7 +72,7 @@ public sealed partial class LimitController
             if (_configStore.TryReload(out var reloaded))
                 ApplyConfig(reloaded);
 
-            if (userSession != _userSession)
+            if (userSession != _userSession || resumedFromSleep)
             {
                 _userSession = userSession;
                 _userSessionSince = now;
@@ -89,21 +91,9 @@ public sealed partial class LimitController
                 }
             }
 
-            _decision = _engine.Evaluate(now, _ledger, Devices.Pc, offline: null, _unlockedUntil);
+            var agentMissing = ReevaluateLocked(now);
             if (_warnings.Next(_decision, watching, _config.WarnAtMinutesLeft) is int warn)
                 _pendingWarning = warn;
-
-            var agentMissing = false;
-            if (_userSession is uint session)
-            {
-                var lastSeen = _heartbeats.TryGetValue(session, out var hb) ? hb.At : DateTimeOffset.MinValue;
-                agentMissing = now - (lastSeen > _userSessionSince ? lastSeen : _userSessionSince) > AgentGrace;
-            }
-
-            _blocked = !_decision.Allowed || agentMissing;
-            _message = _decision.Allowed && agentMissing
-                ? "Chương trình LimitYT trên máy tính không chạy nên tạm chặn"
-                : _decision.Describe();
 
             if (now - _lastPersist >= PersistInterval) PersistLocked(now);
 
@@ -115,7 +105,9 @@ public sealed partial class LimitController
     {
         lock (_gate)
         {
-            _heartbeats[sessionId] = (_time.GetUtcNow(), heartbeat.Watching);
+            var now = _time.GetUtcNow();
+            _heartbeats[sessionId] = (now, heartbeat.Watching);
+            ReevaluateLocked(now);
             var warning = _pendingWarning;
             _pendingWarning = null;
             return new AgentReply(
@@ -123,12 +115,28 @@ public sealed partial class LimitController
                 _message,
                 _decision.Allowed ? (int)Math.Ceiling(_decision.Left.TotalMinutes) : 0,
                 warning,
-                _config.Version,
+                _configGeneration,
                 _config.Services.Select(s => new ServicePatterns(s.Id, s.TitlePatterns)).ToList(),
                 _config.TitleExcludePatterns,
                 _config.AllPcExecutables.ToList(),
                 _config.PcBlockedProcessPatterns);
         }
+    }
+
+    private bool ReevaluateLocked(DateTimeOffset now)
+    {
+        _decision = _engine.Evaluate(now, _ledger, Devices.Pc, offline: null, _unlockedUntil);
+        var agentMissing = false;
+        if (_userSession is uint session)
+        {
+            var lastSeen = _heartbeats.TryGetValue(session, out var hb) ? hb.At : DateTimeOffset.MinValue;
+            agentMissing = now - (lastSeen > _userSessionSince ? lastSeen : _userSessionSince) > AgentGrace;
+        }
+        _blocked = !_decision.Allowed || agentMissing;
+        _message = _decision.Allowed && agentMissing
+            ? "Chương trình LimitYT trên máy tính không chạy nên tạm chặn"
+            : _decision.Describe();
+        return agentMissing;
     }
 
     public void Persist()
@@ -150,5 +158,6 @@ public sealed partial class LimitController
     {
         _config = config;
         _engine = new RulesEngine(config);
+        _configGeneration++;
     }
 }

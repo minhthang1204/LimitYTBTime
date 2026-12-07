@@ -101,7 +101,7 @@ class WarningTracker {
 
     /** @return số phút cần báo, hoặc null nếu không cần báo. */
     fun next(decision: Decision, watching: Boolean, thresholds: Collection<Int>): Int? {
-        if (!decision.allowed || thresholds.isEmpty()) {
+        if (!decision.allowed || !watching || thresholds.isEmpty()) {
             lastLeftMinutes = null
             wasWatching = watching
             return null
@@ -111,11 +111,11 @@ class WarningTracker {
         var warn: Int? = null
 
         val previous = lastLeftMinutes
-        if (watching && !wasWatching && left <= thresholds.max()) warn = left
+        if (!wasWatching && left <= thresholds.max()) warn = left
         else if (previous != null) warn = thresholds.filter { previous > it && left <= it }.minOrNull()
 
         lastLeftMinutes = left
-        wasWatching = watching
+        wasWatching = true
         return warn
     }
 }
@@ -123,7 +123,8 @@ class WarningTracker {
 object DurationText {
     /** 95 phút → "1 giờ 35 phút". [roundUp] để "còn 29,2 phút" hiện thành "còn 30 phút". */
     fun format(ms: Long, roundUp: Boolean = false): String {
-        val minutes = if (roundUp) Math.ceil(ms / 60_000.0).toLong() else ms / 60_000
+        val safeMs = ms.coerceAtLeast(0)
+        val minutes = if (roundUp) Math.ceil(safeMs / 60_000.0).toLong() else safeMs / 60_000
         val h = minutes / 60
         val m = minutes % 60
         return when {

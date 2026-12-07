@@ -26,14 +26,15 @@ public static class Defaults
                 Domains =
                 [
                     "youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be",
+                    "youtubekids.com", "www.youtubekids.com",
                     "youtube-nocookie.com", "www.youtube-nocookie.com", "youtubei.googleapis.com", "i.ytimg.com",
                     // Một số instance Invidious/Piped phổ biến (danh sách thay đổi thường xuyên; tiêu đề vẫn là lớp chính).
                     "yewtu.be", "inv.nadeko.net", "invidious.nerdvpn.de", "piped.video", "poketube.fun",
                 ],
                 TitlePatterns =
                 [
-                    @"(?<=\S\s)[-–—|]\sYouTube( Music)?" + SegmentEnd,
-                    @"^(\(\d+\)\s)?YouTube( Music)?" + SegmentEnd,
+                    @"(?<=\S\s)[-–—|]\sYouTube( Music| Kids)?" + SegmentEnd,
+                    @"^(\(\d+\)\s)?YouTube( Music| Kids)?" + SegmentEnd,
                     // Giao diện YouTube thay thế: tiêu đề không có chữ "YouTube".
                     @"(?<=\S\s)[-–—|]\s(Invidious|Piped|FreeTube|Poke|Hyperpipe)" + SegmentEnd,
                     @"^(Invidious|Piped|FreeTube|Poke)" + SegmentEnd,

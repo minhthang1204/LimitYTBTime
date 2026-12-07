@@ -6,6 +6,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import vn.limityt.tv.guard.KeyValue
 import vn.limityt.tv.rules.Adjustment
+import vn.limityt.tv.rules.UsageEntry
 import vn.limityt.tv.rules.UsageLedger
 import java.time.LocalDate
 
@@ -27,11 +28,17 @@ class UsageStore(context: Context) : SQLiteOpenHelper(context, "limityt.db", nul
         val ledger = UsageLedger()
         val db = readableDatabase
         db.rawQuery("SELECT device_id, date, ms FROM usage WHERE date >= ?", arrayOf(since.toString())).use { c ->
-            while (c.moveToNext()) ledger.add(c.getString(0), LocalDate.parse(c.getString(1)), c.getLong(2))
+            while (c.moveToNext()) ledger.merge(UsageEntry(c.getString(0), LocalDate.parse(c.getString(1)), c.getLong(2)))
         }
         db.rawQuery("SELECT id, date, ms, reason, created_at FROM adjustment WHERE date >= ?", arrayOf(since.toString())).use { c ->
             while (c.moveToNext())
-                ledger.merge(Adjustment(c.getString(0), LocalDate.parse(c.getString(1)), c.getLong(2), c.getString(3), c.getString(4)))
+                ledger.merge(Adjustment(
+                    c.getString(0),
+                    LocalDate.parse(c.getString(1)),
+                    c.getLong(2),
+                    if (c.isNull(3)) null else c.getString(3),
+                    c.getString(4),
+                ))
         }
         return ledger
     }

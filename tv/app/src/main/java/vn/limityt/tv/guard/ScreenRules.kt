@@ -130,11 +130,14 @@ class ScreenRules(config: LimitConfig, private val selfPackage: String) {
 
         private val CLEANER_LABEL = Regex("""clean|boost|dọn dẹp|tăng tốc|tv manager|quản lý tv|trình quản lý tv""", RegexOption.IGNORE_CASE)
         private val SUSPICIOUS_PACKAGE = Regex("""youtube|tiktok|smarttube|newpipe|vanced|revanced|musically""", RegexOption.IGNORE_CASE)
-        private val SUSPICIOUS_LABEL = Regex("""tube\b|tube[\s\d]|tik\s?tok""", RegexOption.IGNORE_CASE)
+        private val SUSPICIOUS_LABEL = Regex("""\btube|tube\b|tik\s?tok""", RegexOption.IGNORE_CASE)
 
-        fun keywordRegex(words: Collection<String>): Regex =
-            Regex(words.distinct().joinToString("|", """(?<![\p{L}\p{N}])(?:""", """)(?![\p{L}\p{N}])""") { Regex.escape(it) },
+        fun keywordRegex(words: Collection<String>): Regex {
+            val clean = words.filter { it.isNotBlank() }.distinct()
+            if (clean.isEmpty()) return Regex("(?!)")
+            return Regex(clean.joinToString("|", """(?<![\p{L}\p{N}])(?:""", """)(?![\p{L}\p{N}])""") { Regex.escape(it) },
                 setOf(RegexOption.IGNORE_CASE))
+        }
 
         /** "m.youtube.com/watch" chứa host "youtube.com"; "notyoutube.com" thì không. */
         fun containsHost(text: String, domain: String): Boolean {

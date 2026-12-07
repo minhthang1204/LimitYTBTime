@@ -11,11 +11,20 @@ public static partial class DurationParser
     public static bool TryParseMinutes(string text, out int minutes)
     {
         minutes = 0;
+        if (string.IsNullOrWhiteSpace(text)) return false;
         var m = Pattern().Match(text.Trim());
         if (!m.Success || (!m.Groups["h"].Success && !m.Groups["m"].Success)) return false;
-        var total = (m.Groups["h"].Success ? int.Parse(m.Groups["h"].Value) * 60 : 0)
-                    + (m.Groups["m"].Success ? int.Parse(m.Groups["m"].Value) : 0);
-        minutes = m.Groups["sign"].Value == "-" ? -total : total;
+
+        long hours = 0;
+        if (m.Groups["h"].Success && !long.TryParse(m.Groups["h"].Value, out hours)) return false;
+        long mins = 0;
+        if (m.Groups["m"].Success && !long.TryParse(m.Groups["m"].Value, out mins)) return false;
+
+        if (hours > int.MaxValue / 60) return false;
+        var total = hours * 60 + mins;
+        if (total > int.MaxValue) return false;
+
+        minutes = m.Groups["sign"].Value == "-" ? -(int)total : (int)total;
         return true;
     }
 

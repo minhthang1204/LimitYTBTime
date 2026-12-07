@@ -59,6 +59,7 @@ class CalendarTest {
         assertEquals("1 giờ 35 phút", DurationText.format(95 * 60_000L))
         assertEquals("30 phút", DurationText.format(29 * 60_000L + 1, roundUp = true))
         assertEquals("2 giờ", DurationText.format(120 * 60_000L))
+        assertEquals("0 phút", DurationText.format(-60_000L))
     }
 }
 
@@ -76,6 +77,13 @@ class WarningTest {
 
         val w2 = WarningTracker()
         assertEquals(10, w2.next(allowed(10.0), true, t))   // bắt đầu xem khi chỉ còn 10 phút (case A7)
+
+        // Không cảnh báo khi chưa xem dù thời gian còn lại đi qua ngưỡng
+        val w3 = WarningTracker()
+        assertNull(w3.next(allowed(16.0), false, t))
+        assertNull(w3.next(allowed(15.0), false, t))
+        assertNull(w3.next(allowed(5.0), false, t))
+        assertEquals(5, w3.next(allowed(5.0), true, t))
     }
 }
 
@@ -96,7 +104,15 @@ class ScreenRulesTest {
         // App lạ cài thêm (case C11)
         assertEquals(Screen.Limited("youtube"), screen("org.schabi.newpipe", "NewPipe"))
         assertEquals(Screen.Limited("youtube"), screen("com.example.player", "MyTube"))
+        assertEquals(Screen.Limited("youtube"), screen("com.example.dl", "TubeMate"))
         assertEquals(Screen.Limited("tiktok"), screen("com.example.short", "Tik Tok Lite"))
+    }
+
+    @Test
+    fun blankGuardedKeywordDoesNotMatchNormalSettings() {
+        val r = ScreenRules(Defaults.create().copy(tv = TvConfig(guardedKeywords = listOf("", "   "))), "vn.limityt.tv")
+        val s = r.resolve(r.classifyPackage("com.android.tv.settings", null)) { sequenceOf("Âm thanh", "Hình ảnh") }
+        assertEquals(Screen.Normal, s)
     }
 
     @Test

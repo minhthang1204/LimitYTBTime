@@ -32,8 +32,14 @@ class PinActivity : Activity() {
             setTextColor(0xFFFFFFFF.toInt())
             imeOptions = EditorInfo.IME_ACTION_DONE
             setOnEditorActionListener { _, actionId, event ->
-                if (actionId == EditorInfo.IME_ACTION_DONE || event?.keyCode == KeyEvent.KEYCODE_ENTER) submit()
-                true
+                if (actionId == EditorInfo.IME_ACTION_DONE ||
+                    (event?.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_UP)
+                ) {
+                    submit()
+                    true
+                } else {
+                    false
+                }
             }
         }
         page.addView(input)

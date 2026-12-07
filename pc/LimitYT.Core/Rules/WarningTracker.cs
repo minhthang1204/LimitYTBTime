@@ -12,7 +12,7 @@ public sealed class WarningTracker
     /// <returns>Số phút cần báo, hoặc null nếu không cần báo.</returns>
     public int? Next(Decision decision, bool watching, IReadOnlyCollection<int> thresholds)
     {
-        if (!decision.Allowed || thresholds.Count == 0)
+        if (!decision.Allowed || !watching || thresholds.Count == 0)
         {
             _lastLeftMinutes = null;
             _wasWatching = watching;
@@ -22,7 +22,7 @@ public sealed class WarningTracker
         var left = (int)Math.Ceiling(decision.Left.TotalMinutes);
         int? warn = null;
 
-        if (watching && !_wasWatching && left <= thresholds.Max())
+        if (!_wasWatching && left <= thresholds.Max())
             warn = left;
         else if (_lastLeftMinutes is int previous)
         {
@@ -31,7 +31,7 @@ public sealed class WarningTracker
         }
 
         _lastLeftMinutes = left;
-        _wasWatching = watching;
+        _wasWatching = true;
         return warn;
     }
 }

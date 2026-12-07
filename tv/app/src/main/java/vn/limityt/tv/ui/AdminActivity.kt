@@ -35,7 +35,8 @@ class AdminActivity : Activity() {
         action("Cho xem thêm 15 phút hôm nay", "Đã cộng 15 phút") { g.addTime(15, "TV +15m") }
         action("Cho xem thêm 30 phút hôm nay", "Đã cộng 30 phút") { g.addTime(30, "TV +30m") }
         action("Bỏ mọi chặn trong 1 giờ (vẫn đếm giờ)", "Đã bỏ chặn 1 giờ") { g.unlockFor(60) }
-        if (g.unlockedUntil != null || g.adminUntil != null)
+        val now = java.time.Instant.now()
+        if (g.unlockedUntil?.isAfter(now) == true || g.isAdminUnlocked(now))
             action("Khoá lại ngay", "Đã khoá lại") { g.lockAll() }
         if (g.clockTampered)
             action("Giờ trên TV đã đúng — bỏ khoá", "Đã bỏ khoá chỉnh giờ") { g.clearClockTamper() }

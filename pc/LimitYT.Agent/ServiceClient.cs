@@ -1,5 +1,6 @@
 using System.IO.Pipes;
 using System.Text;
+using System.Text.Json;
 using LimitYT.Core.Ipc;
 
 namespace LimitYT.Agent;
@@ -29,7 +30,7 @@ internal sealed class ServiceClient : IDisposable
             var line = await _reader!.ReadLineAsync(timeout.Token);
             return line is null ? null : PipeJson.Deserialize<AgentReply>(line);
         }
-        catch (Exception e) when (e is IOException or TimeoutException or OperationCanceledException or UnauthorizedAccessException)
+        catch (Exception e) when (e is IOException or TimeoutException or OperationCanceledException or UnauthorizedAccessException or JsonException)
         {
             Reset();
             return null;

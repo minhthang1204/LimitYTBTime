@@ -56,7 +56,7 @@ internal sealed class ProcessInspector
                 if (patterns.Count == 0 || p.SessionId != session) continue;
                 var info = Get(p.Id);
                 if (info.Path.Length == 0 || info.Path.Equals(SelfPath, StringComparison.OrdinalIgnoreCase)) continue;
-                if (!patterns.Any(r => r.IsMatch(info.Name) || r.IsMatch(info.Product) || r.IsMatch(info.Description))) continue;
+                if (!MatchesAny(patterns, info)) continue;
                 try
                 {
                     p.Kill(entireProcessTree: true);
@@ -87,10 +87,22 @@ internal sealed class ProcessInspector
             var v = FileVersionInfo.GetVersionInfo(path);
             cached = ((v.ProductName ?? "").Trim(), (v.FileDescription ?? "").Trim());
         }
-        catch (Exception e) when (e is FileNotFoundException or IOException)
+        catch (Exception e) when (e is FileNotFoundException or IOException or UnauthorizedAccessException)
         {
             cached = ("", "");
         }
         return _versionByPath[path] = cached;
+    }
+
+    private static bool MatchesAny(IReadOnlyCollection<Regex> patterns, ProcessInfo info)
+    {
+        try
+        {
+            return patterns.Any(r => r.IsMatch(info.Name) || r.IsMatch(info.Product) || r.IsMatch(info.Description));
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return false;
+        }
     }
 }

@@ -17,6 +17,7 @@ object Defaults {
                 id = "youtube",
                 domains = listOf(
                     "youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be",
+                    "youtubekids.com", "www.youtubekids.com",
                     "youtube-nocookie.com", "www.youtube-nocookie.com", "youtubei.googleapis.com", "i.ytimg.com",
                 ),
                 tvPackages = listOf(

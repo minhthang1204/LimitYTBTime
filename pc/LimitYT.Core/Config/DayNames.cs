@@ -16,11 +16,12 @@ public static class DayNames
     /// <summary>"Mon-Fri", "Sat,Sun", "all" → danh sách tên ngày.</summary>
     public static List<string> ParseSpec(string spec)
     {
-        if (spec.Equals("all", StringComparison.OrdinalIgnoreCase) || spec.Equals("daily", StringComparison.OrdinalIgnoreCase))
+        var trimmed = spec.Trim();
+        if (trimmed.Equals("all", StringComparison.OrdinalIgnoreCase) || trimmed.Equals("daily", StringComparison.OrdinalIgnoreCase))
             return [.. Defaults.AllDays];
 
         var result = new List<string>();
-        foreach (var part in spec.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        foreach (var part in trimmed.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             var range = part.Split('-');
             if (range.Length == 1)
@@ -28,6 +29,8 @@ public static class DayNames
                 result.Add(Name(Parse(range[0])));
                 continue;
             }
+            if (range.Length != 2)
+                throw new FormatException($"Khoảng ngày không hợp lệ: '{part}' (dùng ví dụ Mon-Fri)");
             var from = (int)Parse(range[0]);
             var to = (int)Parse(range[1]);
             for (var d = from; ; d = (d + 1) % 7)

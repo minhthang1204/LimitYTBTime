@@ -66,10 +66,25 @@ internal static class NativeMethods
     public struct Input
     {
         public uint Type;
-        public KeyboardInput Ki;
-        // Đệm cho đủ kích thước union INPUT (MOUSEINPUT lớn hơn KEYBDINPUT).
-        private readonly long _pad1;
-        private readonly long _pad2;
+        public InputUnion U;
+    }
+
+    [StructLayout(LayoutKind.Explicit)]
+    public struct InputUnion
+    {
+        [FieldOffset(0)] public MouseInput Mi;
+        [FieldOffset(0)] public KeyboardInput Ki;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct MouseInput
+    {
+        public int Dx;
+        public int Dy;
+        public uint MouseData;
+        public uint Flags;
+        public uint Time;
+        public IntPtr ExtraInfo;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -83,7 +98,7 @@ internal static class NativeMethods
     }
 
     public static Input Key(ushort vk, bool up) =>
-        new() { Type = InputKeyboard, Ki = new KeyboardInput { Vk = vk, Flags = up ? KeyEventKeyUp : 0 } };
+        new() { Type = InputKeyboard, U = new InputUnion { Ki = new KeyboardInput { Vk = vk, Flags = up ? KeyEventKeyUp : 0 } } };
 
     public static string GetTitle(IntPtr hWnd)
     {

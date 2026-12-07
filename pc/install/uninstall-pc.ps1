@@ -22,7 +22,11 @@ Write-Host "Gỡ LimitYT trong $InstallDir"
 
 # Dừng service trước, nếu không nó sẽ ghi lại khối chặn ngay sau khi dọn.
 if (Get-Service $serviceName -ErrorAction SilentlyContinue) { Stop-Service $serviceName -Force }
-Get-Process 'LimitYT.Agent' -ErrorAction SilentlyContinue | Stop-Process -Force
+$agents = Get-Process 'LimitYT.Agent' -ErrorAction SilentlyContinue
+if ($agents) {
+    $agents | Stop-Process -Force
+    $agents | Wait-Process -Timeout 5 -ErrorAction SilentlyContinue
+}
 
 $exe = Join-Path $InstallDir 'LimitYT.Service.exe'
 if (Test-Path $exe) { & $exe --cleanup }

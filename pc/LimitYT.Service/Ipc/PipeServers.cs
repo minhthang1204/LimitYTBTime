@@ -72,6 +72,11 @@ public abstract class PipeServer(string pipeName, ILogger logger) : BackgroundSe
                     {
                         reply = Handle(pipe, line);
                     }
+                    catch (UnauthorizedAccessException e)
+                    {
+                        logger.LogWarning("Từ chối kết nối không hợp lệ trên pipe {Pipe}: {Message}", pipeName, e.Message);
+                        break;
+                    }
                     catch (Exception e)
                     {
                         logger.LogError(e, "Lỗi xử lý yêu cầu trên pipe {Pipe}", pipeName);

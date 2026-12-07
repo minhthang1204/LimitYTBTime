@@ -34,7 +34,11 @@ if ($sac.VerifiedAndReputablePolicyState -eq 1) {
 
 Write-Host '1/6 Dừng bản cũ (nếu có)'
 if (Get-Service $serviceName -ErrorAction SilentlyContinue) { Stop-Service $serviceName -Force }
-Get-Process 'LimitYT.Agent' -ErrorAction SilentlyContinue | Stop-Process -Force
+$agents = Get-Process 'LimitYT.Agent' -ErrorAction SilentlyContinue
+if ($agents) {
+    $agents | Stop-Process -Force
+    $agents | Wait-Process -Timeout 5 -ErrorAction SilentlyContinue
+}
 
 Write-Host "2/6 Chép file vào $InstallDir"
 New-Item -ItemType Directory -Force $InstallDir | Out-Null

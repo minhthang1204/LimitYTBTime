@@ -42,10 +42,15 @@ public sealed class ConfigStore(string path, TimeProvider time, ILogger<ConfigSt
             log.LogInformation("Đã nạp lại cấu hình (version {Version})", config.Version);
             return true;
         }
-        catch (Exception e) when (e is JsonException or InvalidDataException or IOException)
+        catch (Exception e) when (e is JsonException or InvalidDataException)
         {
             log.LogError(e, "Cấu hình mới không hợp lệ, giữ cấu hình cũ");
             _loadedWriteTime = File.GetLastWriteTimeUtc(path);
+            return false;
+        }
+        catch (IOException e)
+        {
+            log.LogWarning(e, "Không đọc được file cấu hình đang cập nhật, sẽ thử lại");
             return false;
         }
     }
@@ -70,6 +75,7 @@ public sealed class ConfigStore(string path, TimeProvider time, ILogger<ConfigSt
 
     private void Write(LimitConfig config)
     {
+        if (Path.GetDirectoryName(path) is { Length: > 0 } dir) Directory.CreateDirectory(dir);
         var tmp = path + ".tmp";
         File.WriteAllText(tmp, JsonSerializer.Serialize(config, ConfigJson.Options));
         File.Move(tmp, path, overwrite: true);

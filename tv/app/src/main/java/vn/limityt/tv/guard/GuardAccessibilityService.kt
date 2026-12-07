@@ -59,9 +59,16 @@ class GuardAccessibilityService : AccessibilityService() {
 
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            if (intent.action == Intent.ACTION_SCREEN_OFF) guardian.flush()
-            // Màn hình bật lại: kiểm tra ngay app đang mở (YouTube có thể đã mở sẵn trong lúc bị chặn).
-            else handler.post(tick)
+            if (intent.action == Intent.ACTION_SCREEN_OFF) {
+                handler.removeCallbacks(tick)
+                watching = false
+                guardian.flush()
+            } else {
+                // Màn hình bật lại: không cộng thời gian lúc TV đang tắt; kiểm tra ngay app đang mở.
+                lastTickElapsed = SystemClock.elapsedRealtime()
+                handler.removeCallbacks(tick)
+                handler.post(tick)
+            }
         }
     }
 
@@ -136,7 +143,7 @@ class GuardAccessibilityService : AccessibilityService() {
         if (interactive && screen is Screen.NeedsPin && needsPin()) kick(screen.message, null, screen.back)
 
         warnings.next(decision, nowWatching, guardian.config?.warnAtMinutesLeft.orEmpty())?.let {
-            overlay.show("Còn $it phút xem YouTube")
+            overlay.show("Còn $it phút xem YouTube/TikTok")
         }
 
         if ((watching && !nowWatching) || nowElapsed - lastFlushElapsed >= FLUSH_MS) {
@@ -173,8 +180,10 @@ class GuardAccessibilityService : AccessibilityService() {
     private fun needsPin() = guardian.pin.isSet && !guardian.isAdminUnlocked()
 
     private fun kick(decision: Decision) {
-        val until = decision.nextChange?.let { guardian.rules?.calendar?.toLocal(it) }
-        kick(decision.describe(), until?.let { BlockActivity.formatUntil(it) })
+        val cal = guardian.rules?.calendar
+        val until = decision.nextChange?.let { cal?.toLocal(it) }
+        val today = cal?.localDate(java.time.Instant.now())
+        kick(decision.describe(), until?.let { if (today != null) BlockActivity.formatUntil(it, today) else BlockActivity.formatUntil(it) })
     }
 
     private fun kick(message: String, untilText: String?, back: Boolean = false) {
